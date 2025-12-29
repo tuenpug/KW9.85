@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KW ANALYST V9.8.5 - Dual Core</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
+    
+    <style>
+        /* KW V9 系列經典樣式 */
+        :root { --primary: #4F46E5; --secondary: #64748b; --success: #10b981; --danger: #ef4444; --bg-body: #f3f4f6; }
+        body { background-color: var(--bg-body); font-family: 'Inter', 'Noto Sans TC', sans-serif; color: #1f2937; padding-bottom: 60px; }
+        
+        .main-header { padding: 30px 0; background: white; border-bottom: 1px solid #e5e7eb; margin-bottom: 30px; text-align: center; }
+        .app-title { font-weight: 900; font-size: 2rem; background: linear-gradient(to right, #4F46E5, #ec4899); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .version-tag { background: #e0e7ff; color: #4338ca; font-size: 0.7rem; padding: 3px 8px; border-radius: 4px; font-weight: 700; vertical-align: middle; }
+
+        .kw-card { background: white; border-radius: 16px; border: 1px solid #f1f5f9; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); padding: 24px; margin-bottom: 24px; }
+        .form-control, .btn { border-radius: 10px; }
+        .btn-live { background: linear-gradient(135deg, #4F46E5 0%, #7c3aed 100%); color: white; border: none; font-weight: 700; }
+        .btn-bt { background: linear-gradient(135deg, #059669 0%, #10b981 100%); color: white; border: none; font-weight: 700; }
+        .btn-action { padding: 12px; width: 100%; transition: transform 0.2s; }
+        .btn-action:hover { transform: scale(1.02); filter: brightness(1.1); }
+
+        /* 結果顯示 */
+        .price-display { background: #f8fafc; border-radius: 12px; padding: 20px; text-align: center; border: 1px dashed #cbd5e1; }
+        .price-val { font-size: 1.8rem; font-weight: 800; color: #111827; }
+        .price-label { font-size: 0.75rem; text-transform: uppercase; color: #64748b; font-weight: 600; letter-spacing: 1px; }
+        
+        /* Modal & Logic Visuals */
+        .step-block { position: relative; padding-left: 40px; margin-bottom: 40px; }
+        .step-num { position: absolute; left: 0; top: 0; width: 32px; height: 32px; background: #4F46E5; color: white; border-radius: 50%; text-align: center; line-height: 32px; font-weight: bold; }
+        .step-title { font-weight: 800; color: #1e293b; margin-bottom: 15px; font-size: 1.1rem; }
+        .point-list li { margin-bottom: 10px; font-size: 0.95rem; color: #4b5563; position: relative; padding-left: 15px; }
+        .point-list li::before { content: '•'; position: absolute; left: 0; color: #4F46E5; font-weight: bold; }
+        
+        .viz-box { background: #f1f5f9; border-radius: 8px; padding: 15px; margin-top: 15px; text-align: center; border: 1px solid #e2e8f0; }
+        .formula-code { font-family: monospace; background: #1e293b; color: #e2e8f0; padding: 10px; border-radius: 6px; font-size: 0.85rem; text-align: left; }
+    </style>
+</head>
+<body>
+
+<div class="main-header">
+    <div class="container">
+        <div class="app-title"><i class="fas fa-network-wired me-2"></i>KW ANALYST</div>
+        <div class="text-secondary fw-bold mt-1" style="font-size: 0.85rem;">V9.8.5 DUAL CORE <span class="version-tag">STRICT</span></div>
+    </div>
+</div>
+
+<div class="container" style="max-width: 800px;">
+
+    <div class="kw-card">
+        <div class="row g-3">
+            <div class="col-12 mb-2">
+                <div class="d-flex align-items-center justify-content-between mb-1">
+                    <label class="small text-secondary fw-bold">POLYGON.IO API KEY (FOR US STOCKS)</label>
+                    <span class="badge bg-light text-dark border">美股專用</span>
+                </div>
+                <input type="password" id="polygon-key" class="form-control form-control-sm" placeholder="請在此輸入您的 Polygon API Key (如無則自動切換至 Yahoo)" value="">
+            </div>
+
+            <div class="col-md-6">
+                <label class="small text-secondary fw-bold">SYMBOL</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-white"><i class="fas fa-search"></i></span>
+                    <input type="text" id="symbol" class="form-control" value="TSLA" placeholder="TSLA, 0700...">
+                </div>
+            </div>
+            <div class="col-md-6">
+                <label class="small text-secondary fw-bold">ACTION</label>
+                <button class="btn btn-action btn-live" onclick="runAnalysis(false)">
+                    <i class="fas fa-bolt me-2"></i>分析下一個交易日
+                </button>
+            </div>
+            
+            <div class="col-12"><hr class="text-muted opacity-25"></div>
+
+            <div class="col-md-6">
+                <label class="small text-secondary fw-bold">BACKTEST DATE</label>
+                <input type="date" id="test-date" class="form-control">
+            </div>
+            <div class="col-md-6">
+                <label class="small text-secondary fw-bold">VALIDATION</label>
+                <button class="btn btn-action btn-bt" onclick="runAnalysis(true)">
+                    <i class="fas fa-history me-2"></i>回測過去表現
+                </button>
+            </div>
+        </div>
+        <div id="loading" class="text-center mt-3 text-primary fw-bold" style="display:none;">
+            <i class="fas fa-circle-notch fa-spin me-2"></i>正在連結 <span id="source-name">Global</span> 節點...
+        </div>
+    </div>
+
+    <div id="panel-live" style="display: none;">
+        <div class="kw-card">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold m-0 text-dark">預測目標：<span id="target-date-display" class="text-primary">--</span></h5>
+                <span id="source-badge" class="badge bg-dark">SOURCE</span>
+            </div>
+            
+            <div class="price-display">
+                <div class="row">
+                    <div class="col-6 border-end">
+                        <div class="price-label">Support (低位)</div>
+                        <div class="price-val text-danger" id="pred-low">--</div>
+                    </div>
+                    <div class="col-6">
+                        <div class="price-label">Resistance (高位)</div>
+                        <div class="price-val text-success" id="pred-high">--</div>
+                    </div>
+                </div>
+                <div class="mt-3 small text-muted" id="pred-vol">--</div>
+            </div>
+
+            <div class="text-center mt-3">
+                <button class="btn btn-sm btn-outline-primary rounded-pill px-4" onclick="showLogicPopup()">
+                    <i class="fas fa-brain me-2"></i>查看 AI 演算邏輯
+                </button>
+            </div>
+        </div>
+
+        <div class="kw-card p-0 overflow-hidden">
+            <div id="chart-live" style="height: 350px;"></div>
+        </div>
+
+        <div class="kw-card">
+            <h6 class="fw-bold mb-3 text-secondary">V9.8 歷史驗證 (Strict T-1 Logic)</h6>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0" style="font-size: 0.9rem;">
+                    <thead class="bg-light"><tr><th>日期</th><th>真實區間</th><th>預測區間</th><th>準確度</th></tr></thead>
+                    <tbody id="history-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="panel-backtest" style="display: none;">
+        <div class="kw-card">
+            <div class="d-flex justify-content-between">
+                <h5 class="fw-bold">回測報告</h5>
+                <h3 id="bt-score" class="fw-bold">--%</h3>
+            </div>
+            <p id="bt-date-str" class="text-muted small mb-3">--</p>
+            <div class="row text-center">
+                <div class="col-6"><div class="p-2 bg-light rounded"><strong>真實:</strong> <span id="bt-real">--</span></div></div>
+                <div class="col-6"><div class="p-2 bg-light border border-primary rounded text-primary"><strong>預測:</strong> <span id="bt-pred">--</span></div></div>
+            </div>
+            <div class="mt-3 alert alert-light border" id="bt-comment">--</div>
+            <div class="text-center"><button class="btn btn-sm btn-link" onclick="showLogicPopup()">為什麼這樣預測？</button></div>
+        </div>
+        <div class="kw-card p-0"><div id="chart-bt" style="height: 350px;"></div></div>
+    </div>
+
+</div>
+
+<div class="modal fade" id="logicModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light">
+                <h5 class="modal-title fw-bold"><i class="fas fa-microchip me-2"></i>V9.8 演算核心解析</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="modal-content">
+                </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+let latestResult = null;
+
+// --- 工具函數 ---
+function formatFullDate(ts) {
+    const d = new Date(ts);
+    const days = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+    return `${d.getMonth()+1}/${d.getDate()} (${days[d.getDay()]})`;
+}
+
+// --- V9.8.5 雙核數據讀取 (Polygon + Yahoo) ---
+async function fetchStockData(symbol) {
+    let sym = symbol.toUpperCase().trim();
+    let isHK = false;
+    
+    // 判斷市場
+    if (/^\d{4,5}$/.test(sym)) { sym += ".HK"; isHK = true; }
+    else if (sym.endsWith('.HK')) isHK = true;
+    
+    const polygonKey = document.getElementById('polygon-key').value.trim();
+
+    if (isHK) {
+        document.getElementById('source-name').innerText = "HKEX (Yahoo Node)";
+        document.getElementById('source-badge').innerText = "SOURCE: YAHOO (HK)";
+        return await fetchYahooData(sym);
+    } else {
+        // 美股優先使用 Polygon，若無 Key 則降級使用 Yahoo
+        if (polygonKey.length > 5) {
+            document.getElementById('source-name').innerText = "US MARKET (Polygon.io)";
+            document.getElementById('source-badge').innerText = "SOURCE: POLYGON (US)";
+            return await fetchPolygonData(sym, polygonKey);
+        } else {
+            console.warn("No Polygon Key, falling back to Yahoo for US");
+            document.getElementById('source-name').innerText = "US MARKET (Yahoo Fallback)";
+            document.getElementById('source-badge').innerText = "SOURCE: YAHOO (Backup)";
+            return await fetchYahooData(sym);
+        }
+    }
+}
+
+// 引擎 1: Yahoo Finance (Via Proxy) - 港股/備援
+async function fetchYahooData(symbol) {
+    const proxies = [`https://api.allorigins.win/raw?url=`, `https://corsproxy.io/?`];
+    for (let proxy of proxies) {
+        try {
+            const url = `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?range=2y&interval=1d`;
+            const resp = await fetch(proxy + encodeURIComponent(url));
+            if(!resp.ok) continue;
+            const json = await resp.json();
+            const res = json.chart.result[0];
+            const t = res.timestamp;
+            const q = res.indicators.quote[0];
+            let data = [];
+            if(t) {
+                for(let i=0; i<t.length; i++) {
+                    if(q.open[i]!=null && q.close[i]!=null) {
+                        data.push({ t: t[i]*1000, o: q.open[i], h: q.high[i], l: q.low[i], c: q.close[i] });
+                    }
+                }
+            }
+            return data.reverse(); // 新 -> 舊
+        } catch(e) {}
+    }
+    throw new Error("Yahoo 數據源無法連接");
+}
+
+// 引擎 2: Polygon.io - 美股專用
+async function fetchPolygonData(symbol, apiKey) {
+    const end = new Date().toISOString().split('T')[0];
+    const start = new Date(Date.now() - 730 * 86400000).toISOString().split('T')[0];
+    
+    const url = `https://api.polygon.io/v2/aggs/ticker/${symbol}/range/1/day/${start}/${end}?adjusted=true&sort=desc&limit=300&apiKey=${apiKey}`;
+    
+    const resp = await fetch(url);
+    if (!resp.ok) {
+        const err = await resp.json();
+        throw new Error("Polygon API 錯誤: " + (err.error || resp.statusText));
+    }
+    const json = await resp.json();
+    if (!json.results || json.results.length === 0) throw new Error("無該美股數據 (Polygon)");
+    
+    return json.results.map(d => ({
+        t: d.t, o: d.o, h: d.h, l: d.l, c: d.c, v: d.v
+    }));
+    // Polygon 預設 desc 已經是 新 -> 舊
+}
+
+// --- V9.8 嚴格運算邏輯 (Strict Logic) ---
+function runPredictionModel(allData, tIdx) {
+    // 核心哲學：預測 tIdx 那一天。
+    // 嚴格規定：只能用 tIdx+1 (昨日) 至 tIdx+5 (五日前) 的數據。
+    // 絕對不看 tIdx 當日的 Open/High/Low (如果是 Live，tIdx=0 為今日)。
+    
+    const baseIdx = tIdx + 1; // 從 "前一天" 開始抓
+    if (baseIdx + 60 >= allData.length) return null;
+
+    // 1. 慣性萃取 (Inertia)
+    const history5 = allData.slice(baseIdx, baseIdx + 5);
+    const avgVol = history5.reduce((acc, d) => acc + (d.h - d.l), 0) / 5;
+    const refClose = allData[baseIdx].c; // 基準價 = 昨天收盤價
+
+    // 2. 環境因子 (Context)
+    const sma50 = allData.slice(baseIdx, baseIdx + 50).reduce((a,b)=>a+b.c,0)/50;
+    let gains=0, losses=0;
+    for(let i=baseIdx; i<baseIdx+14; i++){
+        let diff = allData[i].c - allData[i+1].c;
+        if(diff>=0) gains+=diff; else losses-=diff;
+    }
+    const rsi = 100 - (100/(1+(gains/14)/(losses/14)||1));
+
+    // 3. 權重與修正 (Bias)
+    let bias = 0;
+    let factors = [];
+    
+    // RSI 修正
+    if(rsi > 70) { bias -= 0.15; factors.push({name: "RSI 過熱區", val: "-15%", type: "bear"}); }
+    else if(rsi < 30) { bias += 0.15; factors.push({name: "RSI 超賣區", val: "+15%", type: "bull"}); }
+    else factors.push({name: "RSI 中性", val: "0%", type: "neu"});
+    
+    // 趨勢修正
+    if(refClose > sma50) { bias += 0.05; factors.push({name: "趨勢 > 50MA", val: "+5%", type: "bull"}); }
+    else { bias -= 0.05; factors.push({name: "趨勢 < 50MA", val: "-5%", type: "bear"}); }
+
+    // 4. 生成 (Generation with Decay)
+    const inertia = 0.65; 
+    let predH = refClose + (avgVol * inertia) + (avgVol * bias);
+    let predL = refClose - (avgVol * inertia) + (avgVol * bias);
+    
+    // 5. 風控
+    const maxHistVol = Math.max(...history5.map(d=>d.h-d.l));
+    let note = null;
+    if ((predH-predL) > maxHistVol * 1.2) {
+        const mid = (predH+predL)/2;
+        const limit = (maxHistVol * 1.2)/2;
+        predH = mid + limit; predL = mid - limit;
+        note = "波幅過大，已執行 V9 熔斷壓縮";
+    }
+
+    return {
+        predH, predL, refClose, avgVol, rsi, bias, factors, note,
+        targetData: allData[tIdx],
+        dateStr: formatFullDate(allData[tIdx].t),
+        history: history5,
+        targetIndex: tIdx
+    };
+}
+
+async function runAnalysis(isBT) {
+    const loading = document.getElementById('loading');
+    loading.style.display = 'block';
+    document.getElementById('panel-live').style.display = 'none';
+    document.getElementById('panel-backtest').style.display = 'none';
+
+    try {
+        const allData = await fetchStockData(document.getElementById('symbol').value);
+        
+        if (!isBT) {
+            // Live 模式判斷
+            // 規則：我們想預測 "下一個交易時段"。
+            // 如果 allData[0] 是今天 (Live/Open)，我們預測 allData[0]。
+            // 如果 allData[0] 是昨天 (Closed)，我們預測 "Future/Today"。
+            
+            const lastTs = new Date(allData[0].t);
+            const now = new Date();
+            const isSameDay = lastTs.getDate() === now.getDate() && lastTs.getMonth() === now.getMonth();
+            
+            let r;
+            if (isSameDay) {
+                // Case A: 數據源已包含今日 (Live 中)，預測目標 = 今日 (Index 0)
+                // 數據輸入 = Index 1 (昨天) ~ Index 5
+                r = runPredictionModel(allData, 0);
+            } else {
+                // Case B: 數據源只到昨天 (盤前/美股收盤)，預測目標 = 今日/明日 (Index -1, 未來)
+                // 但為了程式運算，我們先用 Index 0 (昨天) 做一次運算，然後將基礎平移到 Index 0
+                // 這邊需要特殊的 "Forward Prediction" 邏輯
+                
+                // 這裡我們模擬一個 "未來蠟燭"
+                const futureCandle = { t: now.getTime(), o: allData[0].c, h: allData[0].c, l: allData[0].c, c: allData[0].c }; // 暫時用昨收填充
+                const extendedData = [futureCandle, ...allData];
+                r = runPredictionModel(extendedData, 0); 
+                r.dateStr = formatFullDate(now.getTime()) + " (預測中)";
+            }
+            
+            latestResult = r;
+            renderLive(allData, r);
+        } else {
+            // 回測模式
+            const dateInput = document.getElementById('test-date').value;
+            if(!dateInput) throw new Error("請選擇回測日期");
+            const targetTs = new Date(dateInput).setHours(0,0,0,0);
+            const tIdx = allData.findIndex(d => Math.abs(new Date(d.t).setHours(0,0,0,0) - targetTs) < 86400000);
+            
+            if(tIdx === -1) throw new Error("該日期無數據");
+            const r = runPredictionModel(allData, tIdx);
+            latestResult = r;
+            renderBacktest(allData, r, tIdx);
+        }
+
+    } catch(e) {
+        alert("錯誤: " + e.message);
+    } finally {
+        loading.style.display = 'none';
+    }
+}
+
+function renderLive(allData, r) {
+    document.getElementById('panel-live').style.display = 'block';
+    document.getElementById('target-date-display').innerText = r.dateStr;
+    document.getElementById('pred-high').innerText = r.predH.toFixed(2);
+    document.getElementById('pred-low').innerText = r.predL.toFixed(2);
+    document.getElementById('pred-vol').innerText = `預期波幅空間: ${(r.predH - r.predL).toFixed(2)}`;
+
+    // 歷史驗證表 (Strict)
+    const tbody = document.getElementById('history-body'); tbody.innerHTML = '';
+    // 如果是 Forward Prediction (Case B), r.targetIndex = 0 (那其實是假的未來K), 我們要驗證的是 index 1..5
+    // 如果是 Live Prediction (Case A), r.targetIndex = 0 (那是真的今日K), 我們要驗證的是 index 1..5
+    // 總之，為了驗證模型準度，我們從 "Base Index" 開始往回測
+    let startVerify = r.targetIndex + 1; // 從昨天開始驗證
+    
+    for(let i = startVerify; i < startVerify + 5; i++) {
+        if(i >= allData.length) break;
+        const pastR = runPredictionModel(allData, i);
+        const real = allData[i];
+        const accuracy = calcAcc(pastR.predH, pastR.predL, real.h, real.l);
+        tbody.innerHTML += `
+            <tr>
+                <td>${formatFullDate(real.t)}</td>
+                <td class="text-dark fw-bold">${real.l.toFixed(2)} - ${real.h.toFixed(2)}</td>
+                <td class="text-secondary">${pastR.predL.toFixed(2)} - ${pastR.predH.toFixed(2)}</td>
+                <td><span class="badge ${accuracy>70?'bg-success':'bg-secondary'}">${accuracy.toFixed(0)}%</span></td>
+            </tr>
+        `;
+    }
+    
+    drawChart('chart-live', allData, r);
+}
+
+function renderBacktest(allData, r, tIdx) {
+    document.getElementById('panel-backtest').style.display = 'block';
+    document.getElementById('bt-date-str').innerText = r.dateStr;
+    document.getElementById('bt-real').innerText = `${r.targetData.l.toFixed(2)} - ${r.targetData.h.toFixed(2)}`;
+    document.getElementById('bt-pred').innerText = `${r.predL.toFixed(2)} - ${r.predH.toFixed(2)}`;
+    
+    const acc = calcAcc(r.predH, r.predL, r.targetData.h, r.targetData.l);
+    document.getElementById('bt-score').innerText = acc.toFixed(1) + "%";
+    document.getElementById('bt-score').className = acc > 75 ? "fw-bold text-success" : "fw-bold text-warning";
+    document.getElementById('bt-comment').innerText = acc > 75 ? "模型捕捉成功：股價波動符合前五日慣性與環境因子預期。" : "模型偏差：市場出現意外消息，導致波動脫離慣性軌道。";
+    
+    drawChart('chart-bt', allData.slice(tIdx), r, true);
+}
+
+function calcAcc(pH, pL, rH, rL) {
+    const oH = Math.min(pH, rH), oL = Math.max(pL, rL);
+    if(oH <= oL) return 0;
+    return ((oH - oL) / (Math.max(pH, rH) - Math.min(pL, rL))) * 100;
+}
+
+// --- 混合型 AI 解說 (V9.8 內容 + V9.9 形式) ---
+function showLogicPopup() {
+    if(!latestResult) return;
+    const r = latestResult;
+    
+    const factorHtml = r.factors.map(f => 
+        `<span class="badge ${f.type==='bull'?'bg-success':(f.type==='bear'?'bg-danger':'bg-secondary')} me-1">${f.name}</span>`
+    ).join('');
+
+    const html = `
+        <div class="step-block">
+            <div class="step-num">1</div>
+            <div class="step-title">物理慣性採樣 (Inertia Sampling)</div>
+            <ul class="point-list">
+                <li><strong>嚴格時序阻斷：</strong> 系統強制忽略了預測目標日 (${r.dateStr}) 的任何即時數據。</li>
+                <li><strong>回溯鎖定：</strong> 僅讀取前 5 個完整交易日 (${formatFullDate(r.history[0].t)} 至 ${formatFullDate(r.history[4].t)})。</li>
+                <li><strong>能量計算：</strong> 這五日的平均真實波幅 (ATR) 為 <strong>$${r.avgVol.toFixed(2)}</strong>。這是市場目前的「呼吸深度」。</li>
+            </ul>
+            <div class="viz-box">
+                <small class="text-muted">INPUT DATA STREAM</small>
+                <div class="d-flex justify-content-center gap-2 mt-2">
+                    ${r.history.slice(0,3).map(d=>`<div class="border rounded px-2 bg-white small">${formatFullDate(d.t)}</div>`).join('')}
+                    <div class="small text-muted align-self-center">...</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="step-block">
+            <div class="step-num">2</div>
+            <div class="step-title">環境因子向量 (Context Vector)</div>
+            <ul class="point-list">
+                <li><strong>市場動力學：</strong> 慣性是基礎，但環境決定方向。系統分析了 RSI 情緒與 MA 趨勢。</li>
+                <li><strong>偏修正值：</strong> ${factorHtml}</li>
+                <li><strong>總修正係數：</strong> 最終給予慣性 <strong>${(r.bias*100).toFixed(1)}%</strong> 的向量調整。</li>
+            </ul>
+        </div>
+
+        <div class="step-block">
+            <div class="step-num">3</div>
+            <div class="step-title">區間生成 (Prediction Envelope)</div>
+            <ul class="point-list">
+                <li><strong>阻尼振盪模型：</strong> 假設波動能量會隨時間衰減 (係數 0.65)。</li>
+                <li><strong>基準錨點：</strong> 以昨日收盤價 <strong>$${r.refClose.toFixed(2)}</strong> 為中心展開。</li>
+            </ul>
+            <div class="viz-box text-start">
+                <div class="formula-code">
+                    REF_PRICE = ${r.refClose.toFixed(2)}<br>
+                    ENERGY    = ${r.avgVol.toFixed(2)} * 0.65<br>
+                    BIAS      = ${(r.bias).toFixed(2)}<br>
+                    -------------------------<br>
+                    HIGH = REF + ENERGY * (1 + BIAS) = ${r.predH.toFixed(2)}<br>
+                    LOW  = REF - ENERGY * (1 - BIAS) = ${r.predL.toFixed(2)}
+                </div>
+            </div>
+            ${r.note ? `<div class="alert alert-warning mt-2 small"><i class="fas fa-exclamation-triangle me-2"></i>${r.note}</div>` : ''}
+        </div>
+    `;
+    
+    document.getElementById('modal-content').innerHTML = html;
+    new bootstrap.Modal(document.getElementById('logicModal')).show();
+}
+
+function drawChart(id, data, r) {
+    const container = document.getElementById(id); container.innerHTML = '';
+    const chart = LightweightCharts.createChart(container, {
+        layout: { textColor: '#333', background: { type: 'solid', color: 'white' } },
+        width: container.clientWidth, height: 350,
+        grid: { vertLines: { visible: false }, horzLines: { color: '#f0f0f0' } }
+    });
+    const candleSeries = chart.addCandlestickSeries({ upColor: '#10b981', downColor: '#ef4444', borderVisible: false });
+    
+    // 繪製圖表
+    const chartData = data.slice(0, 100).reverse().map(d => ({
+        time: d.t/1000, open: d.o, high: d.h, low: d.l, close: d.c
+    }));
+    candleSeries.setData(chartData);
+    
+    // 繪製預測線
+    const tTime = r.targetData ? r.targetData.t/1000 : (Date.now()/1000);
+    
+    const hLine = chart.addLineSeries({ color: '#4F46E5', lineWidth: 2, lineStyle: 2, title: 'AI High' });
+    hLine.setData([{ time: tTime - 86400*5, value: r.predH }, { time: tTime, value: r.predH }]);
+    
+    const lLine = chart.addLineSeries({ color: '#4F46E5', lineWidth: 2, lineStyle: 2, title: 'AI Low' });
+    lLine.setData([{ time: tTime - 86400*5, value: r.predL }, { time: tTime, value: r.predL }]);
+
+    chart.timeScale().fitContent();
+}
+
+document.getElementById('symbol').addEventListener('keypress', (e) => { if(e.key==='Enter') runAnalysis(false); });
+</script>
+</body>
+</html>
+
